@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+
+# Build output
+build/
+dist/
+*.tsbuildinfo
+
+# Test artifacts
+coverage/
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/
+
+# Environment and deployment metadata (never commit)
+.env*
+!.env.example
+.vercel/
+
+# OS / editor / logs
+.DS_Store
+Thumbs.db
+*.log
+
+.vercel
+.env*

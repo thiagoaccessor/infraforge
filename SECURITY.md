@@ -10,6 +10,12 @@ Entradas, tokens, configurações e resultados devem permanecer no navegador. N�
 - Dependabot, CodeQL, auditoria de dependências e revisão de PRs; nenhuma chave em código ou variáveis VITE_.
 - Secrets de deploy somente no GitHub Actions; menor privilégio e rotação após exposição.
 
+## Estado da implementação (revisão 2026-12-07)
+- Headers em `vercel.json`: `Content-Security-Policy` (`default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy`, `Permissions-Policy` e HSTS. Sem scripts inline; fontes servidas como arquivos locais. Validação em produção: pendente (smoke test do workflow verifica os headers).
+- `connect-src 'self'` existe apenas para o preload de módulos do próprio site; nenhum código envia entradas para a rede. Os testes E2E abortam e reprovam qualquer requisição a outra origem, violação de CSP ou erro de console.
+- Limites: 256 KiB (conversores e Base64), 100 níveis de aninhamento, 25 aliases/10 000 nós YAML; tags YAML fora do schema core rejeitadas; chaves duplicadas rejeitadas; nenhum log de entradas; ErrorBoundary sem telemetria.
+- Dependências: sem SDKs de IA, Express ou dotenv; `npm audit` sem vulnerabilidades (2026-12-07); Dependabot e CodeQL configurados; actions fixadas por SHA.
+
 ## Reportar vulnerabilidade
 Preferir relato privado pelo recurso Security > Report a vulnerability do GitHub, após habilitá-lo. Não publicar dados sensíveis em issues. Se indisponível, solicitar canal privado ao mantenedor sem divulgar detalhes exploráveis.
 

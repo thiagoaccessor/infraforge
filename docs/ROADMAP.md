@@ -1,11 +1,11 @@
 # Roadmap
 
 ## v1.0.0 — MVP
-- [ ] Documentação e revisão de escopo
-- [ ] Protótipo no AI Studio e exportação
-- [ ] Seis ferramentas do SPEC.md
-- [ ] Testes, acessibilidade e revisão de segurança
-- [ ] CI/CD, preview, produção e tag v1.0.0
+- [x] Documentação e revisão de escopo
+- [x] Protótipo no AI Studio e exportação
+- [x] Seis ferramentas do SPEC.md (validadas localmente em 2026-12-07)
+- [ ] Testes, acessibilidade e revisão de segurança (automação concluída; revisão manual de contraste/leitores de tela pendente)
+- [ ] CI/CD, preview, produção e tag v1.0.0 (pipeline configurada; preview, produção e tag pendentes)
 - [ ] Artigo Medium e divulgação LinkedIn
 
 ## v1.1 — Containers
