@@ -105,18 +105,18 @@ jobs:
           url=$(npx --yes "vercel@${VERCEL_CLI_VERSION}" deploy --prebuilt --token="$VERCEL_TOKEN")
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "Preview: $url" >> "$GITHUB_STEP_SUMMARY"
-      - name: Smoke test
+      - name: Smoke test (routes, SPA fallback and security headers)
+        # Preview URLs are protected by Vercel Authentication. Only HTTP 200 counts: a 401 or a
+        # redirect to vercel.com/sso-api fails the step. Set the repository secret
+        # VERCEL_AUTOMATION_BYPASS_SECRET (Vercel > Settings > Deployment Protection >
+        # Protection Bypass for Automation) so the check reaches the application.
         env:
           DEPLOY_URL: ${{ steps.deploy.outputs.url }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         run: |
-          # Preview deployments may sit behind Vercel Authentication (401).
-          status=$(curl -s -o /dev/null -w '%{http_code}' "$DEPLOY_URL/tools/cron")
-          echo "HTTP $status"
-          if [ "$status" = "200" ]; then
-            curl -sI "$DEPLOY_URL/" | grep -i '^content-security-policy:'
-          elif [ "$status" != "401" ]; then
-            exit 1
-          fi
+          EXPECTED_ASSET="$(grep -o 'src="/assets/[^"]*\.js"' .vercel/output/static/index.html | head -n 1 | sed 's/^src="//; s/"$//')"
+          export EXPECTED_ASSET
+          bash scripts/smoke-test.sh "$DEPLOY_URL"
 
   deploy-production:
     name: Deploy production (Vercel)
@@ -155,13 +155,13 @@ jobs:
           url=$(npx --yes "vercel@${VERCEL_CLI_VERSION}" deploy --prebuilt --prod --token="$VERCEL_TOKEN")
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "Production: $url" >> "$GITHUB_STEP_SUMMARY"
-      - name: Smoke test (status and security headers)
+      - name: Smoke test on the public production domain
+        # The deployment-specific URL is protected by Vercel Authentication (302 to SSO), so the
+        # check runs against the public production domain, waiting until it serves this build.
         env:
-          DEPLOY_URL: ${{ steps.deploy.outputs.url }}
+          PRODUCTION_URL: ${{ vars.VERCEL_PRODUCTION_URL || 'https://infraforge-tools.vercel.app' }}
         run: |
-          curl -fsS -o /dev/null "$DEPLOY_URL/"
-          curl -fsS -o /dev/null "$DEPLOY_URL/tools/json-yaml"
-          headers=$(curl -sI "$DEPLOY_URL/")
-          for h in content-security-policy x-content-type-options referrer-policy x-frame-options; do
-            echo "$headers" | grep -qi "^$h:" || { echo "Missing header: $h"; exit 1; }
-          done
+          EXPECTED_ASSET="$(grep -o 'src="/assets/[^"]*\.js"' .vercel/output/static/index.html | head -n 1 | sed 's/^src="//; s/"$//')"
+          export EXPECTED_ASSET
+          echo "Production domain: $PRODUCTION_URL" >> "$GITHUB_STEP_SUMMARY"
+          bash scripts/smoke-test.sh "$PRODUCTION_URL"
