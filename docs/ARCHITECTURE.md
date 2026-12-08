@@ -81,6 +81,22 @@ Sequência preview: `vercel pull --yes --environment=preview`, `vercel build`, `
   - **Preview:** URL do deployment com o header `x-vercel-protection-bypass`, a partir do secret `VERCEL_AUTOMATION_BYPASS_SECRET`.
 - **Observação:** o primeiro deployment do projeto recebeu o domínio de produção, embora tenha vindo do job de preview. Isso deve ser conferido no painel da Vercel.
 
+### Falha do smoke test na pipeline de produção #5 (2026-12-07)
+- **Sintoma:** depois do merge do PR #1, qualidade, build e deploy passaram, mas o smoke test no domínio público falhou. `/` respondeu 200, as 7 rotas SPA responderam 404 e o bundle JS respondeu 200. Minutos depois, testes manuais retornaram 200 em todas as rotas, com os headers presentes.
+- **Causa raiz:** o readiness check usava o hash do bundle (`EXPECTED_ASSET`) para decidir se o domínio já servia o build novo. Esse hash não identifica um deployment. Entre o deployment anterior e o merge, os arquivos que entram no bundle não mudaram (`git diff --stat 0350024 8e069cd -- src index.html public vite.config.ts package*.json`: só `src/__tests__/vercel-config.test.ts`), então os dois builds geram o mesmo `/assets/index-*.js`. O deployment anterior, ainda com o rewrite para `/index.html` que causava 404, satisfez o check na primeira tentativa. As rotas foram validadas contra ele antes de o domínio passar a apontar para o deployment novo.
+  - Os três sintomas batem com essa explicação: raiz 200, rotas 404 e asset 200 (o arquivo com o mesmo hash existe nos dois deployments).
+  - **Não confirmado:** os logs da execução #5 não foram consultados (`gh` indisponível localmente). O tempo exato de troca do alias também não foi medido.
+- **Correção:**
+  - `INFRAFORGE_BUILD_ID` (`<sha>-<run_id>-<run_attempt>`) é gravado no `index.html` como `<meta name="infraforge-build">` pelo plugin em `vite.config.ts`, usando `scripts/build-marker.ts`. Só o HTML muda: o hash do bundle continua o mesmo.
+  - `scripts/read-build-output.sh` falha se o marcador estiver ausente ou divergente no `.vercel/output`, e exporta `EXPECTED_BUILD_ID`/`EXPECTED_ASSET` via `$GITHUB_ENV`.
+  - `scripts/smoke-test.sh` faz o readiness em duas fases:
+    1. Consulta `/` com backoff exponencial (2 s, dobrando, limite de 16 s por espera e de 120 s no total) até receber 200 com o build esperado. Durante a espera, podem ser repetidos erros de rede, 404, 408, 425, 429, 5xx e build antigo. Um 401 ou o SSO da Vercel falha na hora. Se o prazo vencer, a pipeline falha.
+    2. Depois do readiness, valida as 8 rotas (incluindo o marcador em cada uma, para detectar deployments misturados), os headers, a CSP e o bundle (JavaScript, `immutable` e `nosniff`). Nessa fase só erro de rede, 429 e 5xx são repetidos, até 3 vezes. Um 404 sempre falha.
+  - Cabeçalhos `x-vercel-id`, `x-vercel-cache`, `x-vercel-error` e `age` são registrados nas falhas, para diagnóstico.
+  - O step tem `timeout-minutes: 5`.
+- **Testes:** `scripts/__tests__/smoke-test.test.ts` executa os scripts reais com bash e curl contra um servidor HTTP local. Os cenários incluem a reprodução do incidente, backoff, deadline, 401, SSO, 404 persistente, 5xx, deployments misturados, headers ausentes e bundle inválido. `scripts/__tests__/build-marker.test.ts` cobre as funções puras.
+- **Pendência:** a primeira execução real em produção vai confirmar se `vercel build` repassa `INFRAFORGE_BUILD_ID` ao `npm run build`. Se não repassar, o step "Verify build marker" falha antes do deploy, de forma explícita.
+
 Pendências manuais (fora do repositório): criar o projeto na Vercel, `vercel link`, secrets/variável no GitHub, environments e proteção da `main` com checks obrigatórios.
 
 Vercel Hobby é destinado a uso pessoal não comercial; revisar limites e termos antes de publicar ou monetizar. Domínio pretendido sujeito a disponibilidade.

@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
+import { injectBuildMarker, resolveBuildId } from './scripts/build-marker.ts';
 
 interface VercelHeaderRule {
   source: string;
@@ -26,9 +27,21 @@ function productionHeaders(): Record<string, string> {
   return headers;
 }
 
+/**
+ * Writes <meta name="infraforge-build"> into index.html (HTML only, never the JS bundle), so the
+ * deployment smoke test can tell this build apart from an older one with the same bundle hash.
+ */
+function buildMarker(): Plugin {
+  const buildId = resolveBuildId(process.env);
+  return {
+    name: 'infraforge-build-marker',
+    transformIndexHtml: (html) => injectBuildMarker(html, buildId),
+  };
+}
+
 // Static SPA: no server code, no environment variables exposed to the bundle.
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), buildMarker()],
   build: {
     sourcemap: false,
     // Emit every asset (fonts included) as a same-origin file instead of a data: URI,
