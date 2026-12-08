@@ -43,7 +43,7 @@ npm run test:e2e     # Playwright: funcionais, acessibilidade (axe), mobile 360 
 
 Publicação exclusivamente pelo GitHub Actions (`.github/workflows/ci-deploy.yml`) na Vercel, após CI aprovada e somente com a variável de repositório `VERCEL_ENABLE=true` e os secrets `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` configurados. Detalhes em [Arquitetura](docs/ARCHITECTURE.md#cicd).
 
-Smoke test pós-deploy: `bash scripts/smoke-test.sh <url>` verifica todas as rotas (fallback SPA), os headers de segurança e se a URL serve o build recém-publicado. Só HTTP 200 conta como sucesso: 401 ou redirecionamento para o SSO da Vercel falha com mensagem própria. Para o preview protegido, configure o secret `VERCEL_AUTOMATION_BYPASS_SECRET`. A produção é testada no domínio público (`vars.VERCEL_PRODUCTION_URL`, padrão `https://infraforge-tools.vercel.app`).
+Smoke test pós-deploy: `bash scripts/smoke-test.sh <url>` verifica todas as rotas (fallback SPA), os headers de segurança e se a URL serve o build recém-publicado. Ele primeiro aguarda, com backoff exponencial e por no máximo 120 s, até a URL servir o marcador `<meta name="infraforge-build">` definido por `INFRAFORGE_BUILD_ID`; veja `docs/ARCHITECTURE.md`. Só HTTP 200 conta como sucesso: 401 ou redirecionamento para o SSO da Vercel falha com mensagem própria. Para o preview protegido, configure o secret `VERCEL_AUTOMATION_BYPASS_SECRET`. A produção é testada no domínio público (`vars.VERCEL_PRODUCTION_URL`, padrão `https://infraforge-tools.vercel.app`).
 
 ## Documentação
 
